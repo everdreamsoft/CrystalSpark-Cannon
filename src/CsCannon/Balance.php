@@ -129,12 +129,22 @@ class Balance
                         if ($newToken['standard'] == "ERC721") {
                             $adaptedQuantity = 1;
                         } else {
-                            $contractFactory = new GenericContractFactory();
-                            $contract = $contractFactory->get($contractId);
+                            // the contract is the one addContractToken stored: looking it up again
+                            // cost a database search per token (1 600 of them for a wallet with
+                            // 1 800 Counterparty assets). The factory stays the fallback for a
+                            // contract that came without it.
+                            $contract = $this->contractMap[$contractId] ?? null;
+                            if (is_null($contract)) {
+                                $contractFactory = new GenericContractFactory();
+                                $contract = $contractFactory->get($contractId);
+                            }
 
                             if (!is_null($contract)) {
                                 $decimal = $contract->get(BlockchainContractFactory::DECIMALS);
-                                $adaptedQuantity = $decimal ?? intval($token['quantity']) / 10 ** intval($decimal);
+                                // the quantity in whole units (a non-divisible asset: its quantity).
+                                // This used to give the number of decimals itself whenever the
+                                // contract had one: "0" for every non-divisible asset holding 1
+                                $adaptedQuantity = intval($token['quantity']) / 10 ** intval($decimal ?? 0);
                             }
                         }
                     }
