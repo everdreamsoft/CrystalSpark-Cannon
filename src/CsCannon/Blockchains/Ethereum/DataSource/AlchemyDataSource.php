@@ -135,7 +135,7 @@ class AlchemyDataSource extends BlockchainDataSource
             /** @var EthereumContract $contract */
             $contract = $contracts[strtolower((string)$token->get("contract"))] ?? null;
             if ($contract) {
-                $tokenId = self::hexToDecimalString((string)$token->get('tokenId'));
+                $tokenId = self::tokenIdToDecimalString((string)$token->get('tokenId'));
                 if ($tokenId === null) continue;
 
                 $standard = ERC721::init($tokenId);
@@ -468,6 +468,23 @@ class AlchemyDataSource extends BlockchainDataSource
             'to' => $to,
             'tokenId' => $tokenId
         ];
+    }
+
+    /**
+     * A token id as Alchemy gives it, as a decimal string. getNFTsForOwner answers in decimal
+     * ("12") when called withMetadata=false, as here, and in hex ("0x...0c") with metadata:
+     * only a 0x prefix says hex. Reading "12" as hex gave token 18, so every Ethereum card
+     * of a wallet showed up as another card.
+     */
+    public static function tokenIdToDecimalString(string $tokenId): ?string
+    {
+        $tokenId = trim($tokenId);
+        if (preg_match('/^0x/i', $tokenId)) return self::hexToDecimalString($tokenId);
+        if ($tokenId === '' || !ctype_digit($tokenId)) return null;
+
+        $tokenId = ltrim($tokenId, '0');
+
+        return $tokenId === '' ? '0' : $tokenId;
     }
 
     /**
